@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:salon_booking_mobile/features/customers/data/customer_repository.dart';
+import 'package:salon_booking_mobile/features/customers/models/customer_model.dart';
 import 'package:salon_booking_mobile/features/customers/screens/create_customer_screen.dart';
 import 'package:salon_booking_mobile/features/customers/screens/customers_screen.dart';
 import 'package:salon_booking_mobile/features/dashboard/screens/dashboard_screen.dart';
@@ -156,4 +160,91 @@ void main() {
     expect(find.text('Customer Code'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a saved account stays when WhatsApp fails and save cannot run twice', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _OnboardingRepository();
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () {
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => CreateCustomerScreen(repository: repository),
+            ));
+          },
+          child: const Text('Open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('whatsapp-opt-in')), findsOneWidget);
+    await tester.enterText(field('First Name'), 'Nimal');
+    await tester.enterText(field('Last Name'), 'Perera');
+    await tester.enterText(field('Mobile Number'), '0771234567');
+    await tester.ensureVisible(find.byKey(const Key('whatsapp-opt-in')));
+    await tester.tap(find.byKey(const Key('whatsapp-opt-in')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(repository.creates, 1);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    repository.release();
+    await tester.pumpAndSettle();
+    expect(repository.lastOptIn, isTrue);
+    expect(
+      find.text('The customer account was created, but the WhatsApp message was not sent.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('resend-whatsapp')), findsOneWidget);
+    expect(find.text('Create Customer'), findsWidgets);
+  });
+}
+
+class _OnboardingRepository extends CustomerRepository {
+  _OnboardingRepository() : super();
+
+  final Completer<void> _gate = Completer<void>();
+  int creates = 0;
+  bool? lastOptIn;
+
+  void release() {
+    if (!_gate.isCompleted) _gate.complete();
+  }
+
+  @override
+  bool get isApiBacked => true;
+
+  @override
+  Future<Customer> create({
+    required String firstName,
+    required String lastName,
+    required String mobileNo,
+    String? email,
+    String? gender,
+    DateTime? dateOfBirth,
+    String? remarks,
+    bool whatsAppOptIn = false,
+  }) async {
+    creates++;
+    lastOptIn = whatsAppOptIn;
+    await _gate.future;
+    return Customer(
+      id: 3,
+      customerCode: 'CUS000003',
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      mobileNumber: mobileNo.trim(),
+      createdDate: DateTime(2026, 1, 1),
+      onboarding: const CustomerOnboardingNotice(
+        accountCreated: true,
+        pendingActivation: true,
+        status: 'Failed',
+        message: 'The customer account was created, but the WhatsApp message was not sent.',
+      ),
+    );
+  }
 }

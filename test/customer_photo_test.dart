@@ -118,6 +118,7 @@ void main() {
     await _openCreate(tester, repository);
 
     await _fillRequired(tester);
+    await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -278,6 +279,7 @@ class _RecordingRepository extends CustomerRepository {
     String? gender,
     DateTime? dateOfBirth,
     String? remarks,
+    bool whatsAppOptIn = false,
   }) async {
     creates++;
     return Customer(

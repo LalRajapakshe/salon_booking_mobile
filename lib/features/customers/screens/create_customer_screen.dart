@@ -52,6 +52,8 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
   bool _isActive = true;
   bool _validateOnInteraction = false;
   bool _saving = false;
+  bool _whatsAppOptIn = false;
+  bool _canResendOnboarding = false;
   String? _saveError;
   Uint8List? _photoBytes;
   int? _savedCustomerId;
@@ -146,7 +148,9 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
           );
           savedId = updated.id;
           savedName = updated.fullName;
-        } else if (savedId == null) {
+        }
+        CustomerOnboardingNotice? onboarding;
+        if (widget.customer == null && _savedCustomerId == null) {
           final created = await _repository.create(
             firstName: _firstNameController.text,
             lastName: _lastNameController.text,
@@ -155,20 +159,23 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
             gender: _gender,
             dateOfBirth: _dateOfBirth,
             remarks: _emptyToNull(_notesController.text),
+            whatsAppOptIn: _whatsAppOptIn,
           );
           savedId = created.id;
           savedName = created.fullName;
           _savedCustomerId = created.id;
+          onboarding = created.onboarding;
         }
 
         final photo = _photoBytes;
-        if (photo != null) {
+        if (photo != null && savedId != null) {
           try {
             await _repository.uploadPhoto(savedId, photo);
           } on ApiException catch (error) {
             if (!mounted) return;
             setState(() {
               _saving = false;
+              _canResendOnboarding = onboarding?.messagingNeedsRetry == true;
               _saveError = '$savedName was saved, but the photo was not stored. ${error.message}';
             });
             return;
@@ -176,7 +183,23 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
         }
 
         if (!mounted) return;
-        AppSnackBar.success(context, '$savedName was saved.');
+        if (onboarding == null && _canResendOnboarding) {
+          setState(() => _saving = false);
+          return;
+        }
+        if (onboarding?.messagingNeedsRetry == true) {
+          setState(() {
+            _saving = false;
+            _canResendOnboarding = true;
+            _saveError = onboarding!.message;
+          });
+          return;
+        }
+        final notice = onboarding?.message.trim();
+        AppSnackBar.success(
+          context,
+          notice != null && notice.isNotEmpty ? notice : '$savedName was saved.',
+        );
         Navigator.of(context).pop(true);
       } on ApiException catch (error) {
         if (!mounted) return;
@@ -211,6 +234,43 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
       existing == null ? '${customer.fullName} was saved.' : '${customer.fullName} was updated.',
     );
     Navigator.of(context).pop(existing == null ? null : customer);
+  }
+
+  Future<void> _resendOnboarding() async {
+    final customerId = _savedCustomerId;
+    if (customerId == null || _saving) return;
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      final updated = await _repository.resendOnboarding(
+        customerId,
+        whatsAppOptIn: _whatsAppOptIn,
+      );
+      if (!mounted) return;
+      final notice = updated.onboarding;
+      if (notice?.messagingNeedsRetry == true) {
+        setState(() {
+          _saving = false;
+          _canResendOnboarding = true;
+          _saveError = notice!.message;
+        });
+        return;
+      }
+      final message = notice?.message.trim();
+      AppSnackBar.success(
+        context,
+        message != null && message.isNotEmpty ? message : '${updated.fullName} was updated.',
+      );
+      Navigator.of(context).pop(true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saveError = error.message;
+      });
+    }
   }
 
   String? _emptyToNull(String value) {
@@ -376,7 +436,7 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
                     prefixIcon: Icons.phone_outlined,
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.next,
-                    validator: Validators.phone,
+                    validator: _apiBacked ? Validators.optionalPhone : Validators.phone,
                   ),
                   second: AppTextField(
                     controller: _emailController,
@@ -440,6 +500,19 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
                   validator: _optionalLongText,
                 ),
                 const SizedBox(height: 8),
+                if (_apiBacked && !widget.isEditing) ...[
+                  CheckboxListTile(
+                    key: const Key('whatsapp-opt-in'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Send WhatsApp onboarding'),
+                    subtitle: const Text(
+                      'The customer agrees to a WhatsApp message with the app download links and a one-time activation code. A sign-in account is created when a mobile number is entered. No message is sent without this consent.',
+                    ),
+                    value: _whatsAppOptIn,
+                    onChanged: _saving ? null : (value) => setState(() => _whatsAppOptIn = value ?? false),
+                  ),
+                ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Active'),
@@ -458,6 +531,17 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
                   Text(
                     _saveError!,
                     style: const TextStyle(color: Colors.red),
+                  ),
+                ],
+                if (_apiBacked && _canResendOnboarding) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const Key('resend-whatsapp'),
+                      onPressed: _saving ? null : _resendOnboarding,
+                      child: const Text('Resend WhatsApp'),
+                    ),
                   ),
                 ],
                 if (!_apiBacked && _saveError != null) ...[

@@ -560,6 +560,7 @@ class _FakeCustomers extends CustomerRepository {
     String? gender,
     DateTime? dateOfBirth,
     String? remarks,
+    bool whatsAppOptIn = false,
   }) async {
     creates++;
     return _customer(id: 40, first: firstName.trim(), last: lastName.trim(), mobile: mobileNo.trim());

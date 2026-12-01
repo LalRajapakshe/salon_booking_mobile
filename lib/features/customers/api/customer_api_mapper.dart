@@ -38,6 +38,7 @@ class CustomerApiMapper {
       isActive: json['isActive'] == true,
       branchId: _int(json['branchId']),
       createdDate: created,
+      onboarding: CustomerOnboardingNotice.tryParse(json),
     );
   }
 

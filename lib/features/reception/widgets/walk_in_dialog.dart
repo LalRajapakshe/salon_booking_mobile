@@ -56,7 +56,10 @@ class _WalkInDialogState extends State<_WalkInDialog> {
   bool _newCustomer = false;
   bool _loading = false;
   bool _saving = false;
+  bool _whatsAppOptIn = false;
+  bool _canResendOnboarding = false;
   String? _error;
+  String? _savedDetail;
   String? _gender;
   Uint8List? _photoBytes;
   int? _savedCustomerId;
@@ -140,7 +143,9 @@ class _WalkInDialogState extends State<_WalkInDialog> {
         email: _empty(_emailController.text),
         gender: _gender,
         remarks: _empty(_notesController.text),
+        whatsAppOptIn: _whatsAppOptIn,
       );
+      final notice = created.onboarding?.message.trim();
       final photo = _photoBytes;
       if (photo != null) {
         try {
@@ -161,6 +166,37 @@ class _WalkInDialogState extends State<_WalkInDialog> {
         _saving = false;
         _savedCustomerId = created.id;
         _savedName = created.fullName;
+        _savedDetail = notice == null || notice.isEmpty ? null : notice;
+        _canResendOnboarding = created.onboarding?.messagingNeedsRetry == true;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  Future<void> _resendOnboarding() async {
+    final customerId = _savedCustomerId;
+    if (customerId == null || _saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final updated = await widget.customers.resendOnboarding(
+        customerId,
+        whatsAppOptIn: true,
+      );
+      if (!mounted) return;
+      final notice = updated.onboarding?.message.trim();
+      setState(() {
+        _saving = false;
+        _savedDetail = notice == null || notice.isEmpty ? _savedDetail : notice;
+        _canResendOnboarding = updated.onboarding?.messagingNeedsRetry == true;
+        _whatsAppOptIn = true;
       });
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -297,7 +333,20 @@ class _WalkInDialogState extends State<_WalkInDialog> {
       return const Text('Sign in to register a new customer. You can still select an existing sample customer.');
     }
     if (_savedCustomerId != null) {
-      return Text('${_savedName ?? 'The customer'} was saved. Create an appointment only if you want one.');
+      final saved = _savedDetail == null
+          ? '${_savedName ?? 'The customer'} was saved. Create an appointment only if you want one.'
+          : '$_savedDetail Create an appointment only if you want one.';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(saved),
+          if (_canResendOnboarding)
+            TextButton(
+              onPressed: _saving ? null : _resendOnboarding,
+              child: const Text('Resend WhatsApp'),
+            ),
+        ],
+      );
     }
     return Form(
       key: _formKey,
@@ -327,7 +376,17 @@ class _WalkInDialogState extends State<_WalkInDialog> {
             controller: _mobileController,
             labelText: 'Mobile number',
             keyboardType: TextInputType.phone,
-            validator: Validators.phone,
+            validator: Validators.optionalPhone,
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Send WhatsApp onboarding'),
+            subtitle: const Text(
+              'Only with the customer\'s consent. The message includes the app links and a one-time activation code.',
+            ),
+            value: _whatsAppOptIn,
+            onChanged: _saving ? null : (value) => setState(() => _whatsAppOptIn = value ?? false),
           ),
           const SizedBox(height: 12),
           AppTextField(

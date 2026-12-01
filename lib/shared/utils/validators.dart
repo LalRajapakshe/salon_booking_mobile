@@ -30,13 +30,25 @@ class Validators {
       return 'Phone number is required.';
     }
 
-    final regex = RegExp(r'^\d{10}$');
+    return _tenDigits(value);
+  }
 
-    if (!regex.hasMatch(value)) {
-      return 'Enter a valid phone number.';
+  /// Empty is allowed. A value that is present must be 10 digits.
+  static String? optionalPhone(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return null;
     }
 
-    return null;
+    return _tenDigits(value);
+  }
+
+  static String? _tenDigits(String value) {
+    final compact = value.trim().replaceAll(RegExp(r'[\s\-()]'), '');
+    if (RegExp(r'^\d{10}$').hasMatch(compact)) {
+      return null;
+    }
+
+    return 'Enter a valid phone number.';
   }
 
   static String? password(String? value) {

@@ -110,6 +110,7 @@ void main() {
     expect(body['dateOfBirth'], '1990-04-02');
     expect(body['remarks'], 'Evening');
     expect(body.containsKey('email'), isFalse);
+    expect(body['whatsAppOptIn'], isFalse);
     expect(created.customerCode, 'CUS000008');
   });
 

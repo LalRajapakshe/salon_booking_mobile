@@ -13,6 +13,7 @@ class Customer {
   final bool isActive;
   final int branchId;
   final DateTime createdDate;
+  final CustomerOnboardingNotice? onboarding;
 
   const Customer({
     required this.id,
@@ -28,7 +29,8 @@ class Customer {
     this.photoPath,
     this.isActive = true,
     this.branchId = 0,
-    required this.createdDate
+    required this.createdDate,
+    this.onboarding,
     //, required String name, required String phone, required int visits, required String lastVisit, required String membership, required String status,
   });
 
@@ -51,6 +53,7 @@ class Customer {
     bool? isActive,
     int? branchId,
     DateTime? createdDate,
+    CustomerOnboardingNotice? onboarding,
   }) {
     return Customer(
       id: id ?? this.id,
@@ -67,6 +70,7 @@ class Customer {
       isActive: isActive ?? this.isActive,
       branchId: branchId ?? this.branchId,
       createdDate: createdDate ?? this.createdDate,
+      onboarding: onboarding ?? this.onboarding,
     );
   }
 
@@ -105,6 +109,34 @@ class Customer {
       photoPath: map['photoPath'],
       isActive: map['isActive'] ?? true,
       createdDate: DateTime.parse(map['createdDate']),
+    );
+  }
+}
+
+class CustomerOnboardingNotice {
+  const CustomerOnboardingNotice({
+    required this.accountCreated,
+    required this.pendingActivation,
+    required this.status,
+    required this.message,
+  });
+
+  final bool accountCreated;
+  final bool pendingActivation;
+  final String status;
+  final String message;
+
+  bool get messagingNeedsRetry => status == 'Failed' || status == 'NotConfigured';
+
+  static CustomerOnboardingNotice? tryParse(Map<String, dynamic> json) {
+    if (!json.containsKey('accountCreated') && !json.containsKey('onboardingStatus')) {
+      return null;
+    }
+    return CustomerOnboardingNotice(
+      accountCreated: json['accountCreated'] == true,
+      pendingActivation: json['pendingActivation'] == true,
+      status: json['onboardingStatus'] as String? ?? '',
+      message: json['onboardingMessage'] as String? ?? '',
     );
   }
 }

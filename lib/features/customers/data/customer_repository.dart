@@ -41,11 +41,13 @@ class CustomerRepository {
     String? gender,
     DateTime? dateOfBirth,
     String? remarks,
+    bool whatsAppOptIn = false,
   }) async {
     final body = <String, dynamic>{
       'firstName': firstName.trim(),
       'lastName': lastName.trim(),
       'mobileNo': mobileNo.trim(),
+      'whatsAppOptIn': whatsAppOptIn,
     };
     final trimmedEmail = email?.trim();
     if (trimmedEmail != null && trimmedEmail.isNotEmpty) body['email'] = trimmedEmail;
@@ -83,6 +85,15 @@ class CustomerRepository {
 
     return CustomerApiMapper.customer(
       await _client.putJson('/api/Customers/${customer.id}', body),
+    );
+  }
+
+  /// `POST /api/Customers/{id}/onboarding`. Does not create another customer.
+  Future<Customer> resendOnboarding(int customerId, {required bool whatsAppOptIn}) async {
+    return CustomerApiMapper.customer(
+      await _client.postJson('/api/Customers/$customerId/onboarding', {
+        'whatsAppOptIn': whatsAppOptIn,
+      }),
     );
   }
 
