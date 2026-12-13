@@ -181,6 +181,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('whatsapp-opt-in')), findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(find.byKey(const Key('whatsapp-opt-in'))).value, isFalse);
     await tester.enterText(field('First Name'), 'Nimal');
     await tester.enterText(field('Last Name'), 'Perera');
     await tester.enterText(field('Mobile Number'), '0771234567');
@@ -201,6 +202,51 @@ void main() {
     );
     expect(find.byKey(const Key('resend-whatsapp')), findsOneWidget);
     expect(find.text('Create Customer'), findsWidgets);
+  });
+
+  testWidgets('editing customer can save consent and send WhatsApp onboarding', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _EditingOnboardingRepository();
+    final customer = Customer(
+      id: 8,
+      customerCode: 'CUS000008',
+      firstName: 'Nimal',
+      lastName: 'Perera',
+      mobileNumber: '0771234567',
+      whatsAppOptIn: true,
+      createdDate: DateTime(2026, 1, 1),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () {
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => CreateCustomerScreen(
+                repository: repository,
+                customer: customer,
+              ),
+            ));
+          },
+          child: const Text('Open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    final consent = find.byKey(const Key('whatsapp-opt-in'));
+    expect(tester.widget<CheckboxListTile>(consent).value, isTrue);
+    expect(find.byKey(const Key('save-and-send-whatsapp')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('save-and-send-whatsapp')));
+    await tester.tap(find.byKey(const Key('save-and-send-whatsapp')));
+    await tester.pumpAndSettle();
+
+    expect(repository.updatedOptIn, isTrue);
+    expect(repository.sentCustomerId, 8);
+    expect(repository.sentOptIn, isTrue);
+    expect(tester.takeException(), isNull);
   });
 }
 
@@ -244,6 +290,47 @@ class _OnboardingRepository extends CustomerRepository {
         pendingActivation: true,
         status: 'Failed',
         message: 'The customer account was created, but the WhatsApp message was not sent.',
+      ),
+    );
+  }
+}
+
+class _EditingOnboardingRepository extends CustomerRepository {
+  _EditingOnboardingRepository() : super();
+
+  bool? updatedOptIn;
+  bool? sentOptIn;
+  int? sentCustomerId;
+
+  @override
+  bool get isApiBacked => true;
+
+  @override
+  Future<Customer> update(Customer customer) async {
+    updatedOptIn = customer.whatsAppOptIn;
+    return customer;
+  }
+
+  @override
+  Future<Customer> resendOnboarding(
+    int customerId, {
+    required bool whatsAppOptIn,
+  }) async {
+    sentCustomerId = customerId;
+    sentOptIn = whatsAppOptIn;
+    return Customer(
+      id: customerId,
+      customerCode: 'CUS000008',
+      firstName: 'Nimal',
+      lastName: 'Perera',
+      mobileNumber: '0771234567',
+      whatsAppOptIn: whatsAppOptIn,
+      createdDate: DateTime(2026, 1, 1),
+      onboarding: const CustomerOnboardingNotice(
+        accountCreated: true,
+        pendingActivation: false,
+        status: 'Sent',
+        message: 'WhatsApp onboarding was sent.',
       ),
     );
   }

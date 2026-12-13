@@ -84,6 +84,7 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
       _gender = _genderOptions.contains(customer.gender) ? customer.gender : null;
       _dateOfBirth = customer.dateOfBirth;
       _isActive = customer.isActive;
+      _whatsAppOptIn = customer.whatsAppOptIn;
     }
   }
 
@@ -104,7 +105,7 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
     Navigator.of(context).pop();
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool sendOnboarding = false}) async {
     final form = _formKey.currentState;
     if (form == null || !form.validate()) {
       setState(() => _validateOnInteraction = true);
@@ -126,6 +127,7 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
       try {
         var savedId = widget.customer == null ? _savedCustomerId : widget.customer!.id;
         var savedName = '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}';
+        CustomerOnboardingNotice? onboarding;
         if (widget.customer != null) {
           final current = widget.customer!;
           final updated = await _repository.update(
@@ -142,6 +144,7 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
               notes: _emptyToNull(_notesController.text),
               photoPath: current.photoPath,
               isActive: _isActive,
+              whatsAppOptIn: _whatsAppOptIn,
               branchId: current.branchId,
               createdDate: current.createdDate,
             ),
@@ -149,7 +152,6 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
           savedId = updated.id;
           savedName = updated.fullName;
         }
-        CustomerOnboardingNotice? onboarding;
         if (widget.customer == null && _savedCustomerId == null) {
           final created = await _repository.create(
             firstName: _firstNameController.text,
@@ -180,6 +182,14 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
             });
             return;
           }
+        }
+
+        if (sendOnboarding && savedId != null) {
+          final sent = await _repository.resendOnboarding(
+            savedId,
+            whatsAppOptIn: _whatsAppOptIn,
+          );
+          onboarding = sent.onboarding;
         }
 
         if (!mounted) return;
@@ -500,17 +510,34 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
                   validator: _optionalLongText,
                 ),
                 const SizedBox(height: 8),
-                if (_apiBacked && !widget.isEditing) ...[
+                if (_apiBacked) ...[
                   CheckboxListTile(
                     key: const Key('whatsapp-opt-in'),
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('Send WhatsApp onboarding'),
-                    subtitle: const Text(
-                      'The customer agrees to a WhatsApp message with the app download links and a one-time activation code. A sign-in account is created when a mobile number is entered. No message is sent without this consent.',
+                    title: Text(
+                      widget.isEditing
+                          ? 'WhatsApp onboarding consent'
+                          : 'Send WhatsApp onboarding',
+                    ),
+                    subtitle: Text(
+                      widget.isEditing
+                          ? 'Update whether the customer has agreed to receive the onboarding message. Saving this preference does not send a message.'
+                          : 'The customer agrees to a WhatsApp message with the app download links and a one-time activation code. A sign-in account is created when a mobile number is entered. No message is sent without this consent.',
                     ),
                     value: _whatsAppOptIn,
                     onChanged: _saving ? null : (value) => setState(() => _whatsAppOptIn = value ?? false),
+                  ),
+                ],
+                if (_apiBacked && widget.isEditing && _whatsAppOptIn) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('save-and-send-whatsapp'),
+                      onPressed: _saving ? null : () => _save(sendOnboarding: true),
+                      icon: const Icon(Icons.send_outlined),
+                      label: const Text('Save & send WhatsApp onboarding'),
+                    ),
                   ),
                 ],
                 SwitchListTile(
@@ -533,7 +560,7 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
                     style: const TextStyle(color: Colors.red),
                   ),
                 ],
-                if (_apiBacked && _canResendOnboarding) ...[
+                if (_apiBacked && _canResendOnboarding && _whatsAppOptIn) ...[
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,

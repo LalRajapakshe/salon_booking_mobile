@@ -167,7 +167,7 @@ class _WalkInDialogState extends State<_WalkInDialog> {
         _savedCustomerId = created.id;
         _savedName = created.fullName;
         _savedDetail = notice == null || notice.isEmpty ? null : notice;
-        _canResendOnboarding = created.onboarding?.messagingNeedsRetry == true;
+        _canResendOnboarding = created.onboarding?.messagingNeedsRetry == true && _whatsAppOptIn;
       });
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -188,15 +188,14 @@ class _WalkInDialogState extends State<_WalkInDialog> {
     try {
       final updated = await widget.customers.resendOnboarding(
         customerId,
-        whatsAppOptIn: true,
+        whatsAppOptIn: _whatsAppOptIn,
       );
       if (!mounted) return;
       final notice = updated.onboarding?.message.trim();
       setState(() {
         _saving = false;
         _savedDetail = notice == null || notice.isEmpty ? _savedDetail : notice;
-        _canResendOnboarding = updated.onboarding?.messagingNeedsRetry == true;
-        _whatsAppOptIn = true;
+        _canResendOnboarding = updated.onboarding?.messagingNeedsRetry == true && _whatsAppOptIn;
       });
     } on ApiException catch (error) {
       if (!mounted) return;

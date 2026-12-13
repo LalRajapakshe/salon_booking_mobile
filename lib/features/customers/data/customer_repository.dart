@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_exception.dart';
@@ -9,8 +9,8 @@ import '../photos/customer_photo_store.dart';
 
 class CustomerRepository {
   CustomerRepository({ApiClient? client, AuthSession? session})
-      : _client = client ?? ApiClient(),
-        _session = session ?? AuthSession.instance;
+    : _client = client ?? ApiClient(),
+      _session = session ?? AuthSession.instance;
 
   final ApiClient _client;
   final AuthSession _session;
@@ -24,7 +24,9 @@ class CustomerRepository {
     final customers = <Customer>[];
     var page = 1;
     while (page <= 50) {
-      final body = await _client.getJson('/api/Customers?page=$page&pageSize=100');
+      final body = await _client.getJson(
+        '/api/Customers?page=$page&pageSize=100',
+      );
       customers.addAll(CustomerApiMapper.page(body));
       if (page >= CustomerApiMapper.totalPages(body)) break;
       page++;
@@ -50,29 +52,82 @@ class CustomerRepository {
       'whatsAppOptIn': whatsAppOptIn,
     };
     final trimmedEmail = email?.trim();
-    if (trimmedEmail != null && trimmedEmail.isNotEmpty) body['email'] = trimmedEmail;
+    if (trimmedEmail != null && trimmedEmail.isNotEmpty) {
+      body['email'] = trimmedEmail;
+    }
     final trimmedGender = gender?.trim();
-    if (trimmedGender != null && trimmedGender.isNotEmpty) body['gender'] = trimmedGender;
-    if (dateOfBirth != null) body['dateOfBirth'] = _dateOnly(dateOfBirth);
+    if (trimmedGender != null && trimmedGender.isNotEmpty) {
+      body['gender'] = trimmedGender;
+    }
+    if (dateOfBirth != null) {
+      body['dateOfBirth'] = _dateOnly(dateOfBirth);
+    }
     final trimmedRemarks = remarks?.trim();
-    if (trimmedRemarks != null && trimmedRemarks.isNotEmpty) body['remarks'] = trimmedRemarks;
+    if (trimmedRemarks != null && trimmedRemarks.isNotEmpty) {
+      body['remarks'] = trimmedRemarks;
+    }
 
-    final created = CustomerApiMapper.customer(await _client.postJson('/api/Customers', body));
+    final created = CustomerApiMapper.customer(
+      await _client.postJson('/api/Customers', body),
+    );
     if (created.id <= 0) {
       throw const ApiException('The server returned an unexpected response.');
     }
     return created;
   }
 
-  /// `PUT /api/Customers/{id}`. The customer code is left unchanged.
   Future<Customer> update(Customer customer) async {
     final body = <String, dynamic>{
       'firstName': customer.firstName.trim(),
       'lastName': customer.lastName.trim(),
       'mobileNo': customer.mobileNumber.trim(),
       'isActive': customer.isActive,
+      'whatsAppOptIn': customer.whatsAppOptIn,
       'branchId': customer.branchId,
     };
+
+    final email = customer.email?.trim();
+    if (email != null && email.isNotEmpty) body['email'] = email;
+
+    final gender = customer.gender?.trim();
+    if (gender != null && gender.isNotEmpty) body['gender'] = gender;
+
+    if (customer.dateOfBirth != null) {
+      body['dateOfBirth'] = _dateOnly(customer.dateOfBirth!);
+    }
+
+    final remarks = customer.notes?.trim();
+    if (remarks != null && remarks.isNotEmpty) {
+      body['remarks'] = remarks;
+    }
+
+    debugPrint('========== CUSTOMER UPDATE ==========');
+    debugPrint('Customer ID: ${customer.id}');
+    debugPrint('WhatsApp Opt-In: ${customer.whatsAppOptIn}');
+    debugPrint('Request Body: $body');
+
+    final response = await _client.putJson(
+      '/api/Customers/${customer.id}',
+      body,
+    );
+
+    debugPrint('UPDATE RESPONSE: $response');
+    debugPrint('=====================================');
+
+    return CustomerApiMapper.customer(response);
+  }
+
+  /// `PUT /api/Customers/{id}`. The customer code is left unchanged.
+  /*   Future<Customer> update(Customer customer) async {
+    final body = <String, dynamic>{
+      'firstName': customer.firstName.trim(),
+      'lastName': customer.lastName.trim(),
+      'mobileNo': customer.mobileNumber.trim(),
+      'isActive': customer.isActive,
+      'whatsAppOptIn': customer.whatsAppOptIn,
+      'branchId': customer.branchId,
+    };
+
     final email = customer.email?.trim();
     if (email != null && email.isNotEmpty) body['email'] = email;
     final gender = customer.gender?.trim();
@@ -86,10 +141,13 @@ class CustomerRepository {
     return CustomerApiMapper.customer(
       await _client.putJson('/api/Customers/${customer.id}', body),
     );
-  }
+  } */
 
   /// `POST /api/Customers/{id}/onboarding`. Does not create another customer.
-  Future<Customer> resendOnboarding(int customerId, {required bool whatsAppOptIn}) async {
+  Future<Customer> resendOnboarding(
+    int customerId, {
+    required bool whatsAppOptIn,
+  }) async {
     return CustomerApiMapper.customer(
       await _client.postJson('/api/Customers/$customerId/onboarding', {
         'whatsAppOptIn': whatsAppOptIn,

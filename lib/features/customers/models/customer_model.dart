@@ -11,6 +11,7 @@ class Customer {
   final String? notes;
   final String? photoPath;
   final bool isActive;
+  final bool whatsAppOptIn;
   final int branchId;
   final DateTime createdDate;
   final CustomerOnboardingNotice? onboarding;
@@ -28,6 +29,7 @@ class Customer {
     this.notes,
     this.photoPath,
     this.isActive = true,
+    this.whatsAppOptIn = false,
     this.branchId = 0,
     required this.createdDate,
     this.onboarding,
@@ -51,6 +53,7 @@ class Customer {
     String? notes,
     String? photoPath,
     bool? isActive,
+    bool? whatsAppOptIn,
     int? branchId,
     DateTime? createdDate,
     CustomerOnboardingNotice? onboarding,
@@ -68,6 +71,7 @@ class Customer {
       notes: notes ?? this.notes,
       photoPath: photoPath ?? this.photoPath,
       isActive: isActive ?? this.isActive,
+      whatsAppOptIn: whatsAppOptIn ?? this.whatsAppOptIn,
       branchId: branchId ?? this.branchId,
       createdDate: createdDate ?? this.createdDate,
       onboarding: onboarding ?? this.onboarding,
@@ -88,6 +92,7 @@ class Customer {
       'notes': notes,
       'photoPath': photoPath,
       'isActive': isActive,
+      'whatsAppOptIn': whatsAppOptIn,
       'createdDate': createdDate.toIso8601String(),
     };
   }
@@ -108,6 +113,7 @@ class Customer {
       notes: map['notes'],
       photoPath: map['photoPath'],
       isActive: map['isActive'] ?? true,
+      whatsAppOptIn: map['whatsAppOptIn'] == true,
       createdDate: DateTime.parse(map['createdDate']),
     );
   }

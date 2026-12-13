@@ -7,6 +7,7 @@ import 'package:salon_booking_mobile/core/api/api_client.dart';
 import 'package:salon_booking_mobile/core/auth/auth_session.dart';
 import 'package:salon_booking_mobile/features/customers/api/customer_api_mapper.dart';
 import 'package:salon_booking_mobile/features/customers/data/customer_repository.dart';
+import 'package:salon_booking_mobile/features/customers/models/customer_model.dart';
 import 'package:salon_booking_mobile/features/services/api/service_api_mapper.dart';
 import 'package:salon_booking_mobile/features/services/data/service_repository.dart';
 
@@ -44,6 +45,7 @@ void main() {
           'dateOfBirth': '1990-04-02',
           'remarks': 'Evening',
           'isActive': true,
+          'whatsAppOptIn': true,
           'createdDate': '2026-10-09T10:00:00',
           'tenantId': 1,
           'branchId': 1,
@@ -56,6 +58,7 @@ void main() {
     expect(customer.customerCode, 'CUS000003');
     expect(customer.mobileNumber, '0771234567');
     expect(customer.notes, 'Evening');
+    expect(customer.whatsAppOptIn, isTrue);
     expect(customer.address, isNull);
     expect(customer.fullName, 'Nimal Perera');
   });
@@ -112,6 +115,54 @@ void main() {
     expect(body.containsKey('email'), isFalse);
     expect(body['whatsAppOptIn'], isFalse);
     expect(created.customerCode, 'CUS000008');
+  });
+
+  test('customer update sends WhatsApp consent', () async {
+    final requests = <http.Request>[];
+    signIn('test-token');
+    final repository = CustomerRepository(
+      client: ApiClient(
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return http.Response(
+            jsonEncode({
+              'customerId': 8,
+              'customerCode': 'CUS000008',
+              'firstName': 'Nimal',
+              'lastName': 'Perera',
+              'mobileNo': '0771234567',
+              'isActive': true,
+              'whatsAppOptIn': true,
+              'createdDate': '2026-10-09T10:00:00',
+              'branchId': 1,
+            }),
+            200,
+          );
+        }),
+        session: AuthSession.instance,
+      ),
+      session: AuthSession.instance,
+    );
+
+    final updated = await repository.update(
+      Customer(
+        id: 8,
+        customerCode: 'CUS000008',
+        firstName: 'Nimal',
+        lastName: 'Perera',
+        mobileNumber: '0771234567',
+        isActive: true,
+        whatsAppOptIn: true,
+        branchId: 1,
+        createdDate: DateTime(2026, 10, 9),
+      ),
+    );
+
+    final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
+    expect(requests.single.method, 'PUT');
+    expect(requests.single.url.path, '/api/Customers/8');
+    expect(body['whatsAppOptIn'], isTrue);
+    expect(updated.whatsAppOptIn, isTrue);
   });
 
   test('service create sends the token branch and omits cost', () async {
